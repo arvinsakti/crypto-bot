@@ -1,0 +1,17 @@
+{
+  "modal_awal": 10000000,
+  "kas": 10000000,
+  "unit": {
+    "BTC/IDR": 0.0,
+    "ETH/IDR": 0.0,
+    "SOL/IDR": 0.0,
+    "XRP/IDR": 0.0
+  },
+  "mulai": "2026-11-27 01:51",
+  "candle_terakhir": {
+    "BTC/IDR": "2026-11-25",
+    "ETH/IDR": "2026-11-25",
+    "SOL/IDR": "2026-11-25",
+    "XRP/IDR": "2026-11-25"
+  }
+}
