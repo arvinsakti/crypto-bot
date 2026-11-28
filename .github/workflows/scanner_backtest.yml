@@ -16,6 +16,13 @@ on:
         description: "Tanggal mulai (YYYY-MM-DD)"
         default: "2022-11-11"
 
+permissions:
+  contents: write              # menyimpan hasil ke folder hasil_scanner/ (dibaca dashboard)
+
+concurrency:
+  group: scanner-backtest
+  cancel-in-progress: false
+
 jobs:
   backtest:
     runs-on: ubuntu-latest
@@ -44,10 +51,24 @@ jobs:
       - name: Jalankan scanner backtest
         run: |
           python scanner_backtest.py --koin "${{ inputs.koin }}" --slot "${{ inputs.slot }}" \
-            --min-likuid "${{ inputs.min_likuid }}" --mulai "${{ inputs.mulai }}" | tee hasil.txt
+            --min-likuid "${{ inputs.min_likuid }}" --mulai "${{ inputs.mulai }}" \
+            --simpan hasil_scanner | tee hasil.txt
           { echo '```'; sed -n '/=== HASIL/,$p' hasil.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Simpan file hasil
+      - name: Simpan hasil ke repositori (untuk dashboard)
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "scanner-bot@users.noreply.github.com"
+          git add hasil_scanner
+          git diff --cached --quiet && exit 0
+          git commit -m "Hasil scanner backtest $(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M') WIB"
+          for i in 1 2 3; do
+            git pull --rebase --autostash && git push && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: Simpan file hasil (unduhan)
         uses: actions/upload-artifact@v4
         with:
           name: hasil-scanner
