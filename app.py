@@ -309,6 +309,69 @@ def page_scanner():
 
 
 # ============================================================
+# Halaman: Hasil scanner backtest (dijalankan di GitHub Actions)
+# ============================================================
+GITHUB_REPO = "arvinsakti/crypto-bot"
+
+
+def page_scanner_result():
+    st.title("🛰 Hasil scanner")
+    st.caption("Sistem scanner: pindai semua koin IDR tiap hari, masuk otomatis saat sinyal EMA + AO cocok, "
+               "jual saat sinyal jual. Backtest dijalankan di GitHub Actions.")
+    folder = Path("hasil_scanner")
+    run_url = f"https://github.com/{GITHUB_REPO}/actions/workflows/scanner_backtest.yml"
+    if not (folder / "ringkasan.csv").exists():
+        st.info("Belum ada hasil scanner. Jalankan dulu di GitHub: tab **Actions → Scanner Backtest → Run workflow**. "
+                "Setelah selesai (10–20 menit pertama kali), hasilnya muncul otomatis di halaman ini.")
+        st.link_button("Buka halaman Scanner Backtest di GitHub", run_url)
+        return
+
+    info = json.loads((folder / "info.json").read_text()) if (folder / "info.json").exists() else {}
+    ring = pd.read_csv(folder / "ringkasan.csv")
+    nilai = pd.read_csv(folder / "nilai.csv", index_col=0, parse_dates=True)
+    log = pd.read_csv(folder / "log.csv")
+
+    st.success(f"Dijalankan {info.get('dijalankan_wib', '-')} WIB · periode {info.get('periode', '-')} · "
+               f"{info.get('koin_discan', '-')} koin discan · maks {info.get('slot', '-')} posisi · "
+               f"likuiditas ≥ Rp{info.get('min_likuid', 0) / 1e9:g} miliar/hari · fee {info.get('fee', 0):.2%}")
+
+    s = ring.set_index("sistem")
+    top = st.columns(len(s))
+    for col, (name, r) in zip(top, s.iterrows()):
+        col.metric(name, r["modal_akhir"], f"{r['per_tahun_%']:+.1f}%/thn · DD {r['max_dd_%']:.0f}%")
+
+    st.subheader("Perbandingan")
+    st.dataframe(ring.rename(columns={"sistem": "Sistem", "modal_akhir": "Modal akhir", "untung_%": "Untung %",
+                                      "per_tahun_%": "Per tahun %", "max_dd_%": "Max DD %", "calmar": "Calmar",
+                                      "sharpe": "Sharpe", "transaksi": "Transaksi", "transaksi/thn": "Transaksi/thn",
+                                      "fee": "Fee"}), hide_index=True, width="stretch")
+    st.caption("Calmar = untung per tahun ÷ drawdown terdalam (makin tinggi makin baik).")
+
+    st.subheader("Perkembangan modal (Rp juta)")
+    st.line_chart((nilai / 1e6).rename(columns={"scanner": "Scanner", "bot_4_koin": "Bot 4 koin",
+                                                "buy_hold_4": "Buy & hold 4 koin"}))
+
+    if len(log):
+        c1, c2 = st.columns(2)
+        with c1:
+            st.subheader("Transaksi per tahun")
+            per_th = log.assign(tahun=log["tanggal"].astype(str).str[:4]).groupby("tahun").size()
+            st.bar_chart(per_th)
+        with c2:
+            st.subheader("Koin paling sering dibeli")
+            buys = log[log["aksi"] == "BELI"]["koin"].value_counts().head(12)
+            st.bar_chart(buys)
+        st.subheader("Log transaksi scanner")
+        st.dataframe(log.iloc[::-1], hide_index=True, width="stretch")
+        st.download_button("⬇ Unduh log (CSV)", log.to_csv(index=False), file_name="scanner_log.csv")
+
+    st.divider()
+    st.caption("Catatan: koin yang sudah dihapus Indodax tidak ada di data (survivorship bias), jadi hasil scanner "
+               "cenderung sedikit terlalu bagus. Anggap scanner unggul hanya jika jelas lebih baik dari bot 4 koin.")
+    st.link_button("Jalankan ulang dengan pengaturan lain (GitHub)", run_url)
+
+
+# ============================================================
 # Halaman 2: Backtest
 # ============================================================
 def page_backtest():
@@ -436,7 +499,7 @@ def page_guide():
 """)
 
 
-PAGES = {"📈 Dashboard bot": page_dashboard, "📊 Grafik & indikator": page_chart, "📋 Pemindai sinyal": page_scanner,
+PAGES = {"📈 Dashboard bot": page_dashboard, "📊 Grafik & indikator": page_chart, "📋 Pemindai sinyal": page_scanner, "🛰 Hasil scanner": page_scanner_result,
          "🔬 Uji strategi": page_backtest, "📘 Panduan": page_guide}
 page = st.sidebar.radio("Menu", list(PAGES))
 st.sidebar.caption("Paper trading — tidak ada uang sungguhan yang dipakai.")

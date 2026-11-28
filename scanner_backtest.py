@@ -17,7 +17,10 @@ Jalankan:
 Unduhan data pertama bisa 10-20 menit (disimpan di folder data/). Hasil: scanner_log.csv, scanner_nilai.csv
 """
 import argparse
+import json
 import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import ccxt
 import numpy as np
@@ -132,6 +135,7 @@ def main():
     ap.add_argument("--min-likuid", type=float, default=1e9, help="rata-rata transaksi 30 hari minimal (Rp)")
     ap.add_argument("--mulai", default="2022-11-11")
     ap.add_argument("--fee", type=float, default=0.0033)
+    ap.add_argument("--simpan", default="", help="folder untuk menyimpan hasil (dipakai dashboard), mis. hasil_scanner")
     a = ap.parse_args()
     pd.set_option("display.width", 200)
 
@@ -178,7 +182,7 @@ def main():
                      "sharpe": round(st["sharpe"], 2), "transaksi": len(lg),
                      "transaksi/thn": round(len(lg) / years, 0), "fee": rpj(lg["fee"].sum()) if len(lg) else rpj(0)})
     print(f"\n=== HASIL {dates[0]:%d %b %Y} – {dates[-1]:%d %b %Y}, modal {rp(MODAL)}, fee {a.fee:.2%}, "
-          f"maks {a.slot} posisi, likuiditas >= Rp{a.min_likuid / 1e9:g} miliar/hari ===".replace(".", ","))
+          f"maks {a.slot} posisi, likuiditas >= Rp{a.min_likuid / 1e9:g} miliar/hari ===")
     print(pd.DataFrame(rows).to_string(index=False))
 
     if len(log):
@@ -194,7 +198,20 @@ def main():
         v["nilai"] = v["nilai"].map(lambda x: rp(x))
         print(v.drop(columns="fee").to_string(index=False))
         log.to_csv("scanner_log.csv", index=False)
-    pd.DataFrame({"scanner": eq_s, "bot_4_koin": eq_b, "buy_hold_4": eq_h}).to_csv("scanner_nilai.csv")
+    nilai = pd.DataFrame({"scanner": eq_s, "bot_4_koin": eq_b, "buy_hold_4": eq_h})
+    nilai.to_csv("scanner_nilai.csv")
+    if a.simpan:
+        out = Path(a.simpan)
+        out.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(rows).to_csv(out / "ringkasan.csv", index=False)
+        nilai.round(0).to_csv(out / "nilai.csv")
+        (log if len(log) else pd.DataFrame(columns=["tanggal", "koin", "aksi", "porsi", "harga", "nilai", "fee"])) \
+            .to_csv(out / "log.csv", index=False)
+        info = {"dijalankan_wib": datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M"),
+                "periode": f"{dates[0]:%Y-%m-%d} s/d {dates[-1]:%Y-%m-%d}", "koin_discan": len(data),
+                "slot": a.slot, "min_likuid": a.min_likuid, "fee": a.fee, "mulai": a.mulai}
+        (out / "info.json").write_text(json.dumps(info, indent=2))
+        print(f"Hasil untuk dashboard disimpan di folder {out}/")
     print("\nDetail: scanner_log.csv (semua transaksi), scanner_nilai.csv (nilai harian)")
     print("Ingat: koin yang sudah dihapus Indodax tidak ada di data -> hasil scanner cenderung sedikit terlalu bagus.")
 
