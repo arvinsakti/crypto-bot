@@ -1,0 +1,57 @@
+name: Scanner Backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      koin:
+        description: "Jumlah koin yang discan (urut volume)"
+        default: "80"
+      slot:
+        description: "Maksimal posisi bersamaan"
+        default: "8"
+      min_likuid:
+        description: "Likuiditas minimal per hari (Rp), mis. 1e9 = Rp1 miliar"
+        default: "1e9"
+      mulai:
+        description: "Tanggal mulai (YYYY-MM-DD)"
+        default: "2022-11-11"
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Kunci cache data mingguan
+        id: minggu
+        run: echo "kunci=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Pakai data yang sudah diunduh minggu ini
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: indodax-data-${{ steps.minggu.outputs.kunci }}
+
+      - name: Install library
+        run: pip install -r requirements.txt
+
+      - name: Jalankan scanner backtest
+        run: |
+          python scanner_backtest.py --koin "${{ inputs.koin }}" --slot "${{ inputs.slot }}" \
+            --min-likuid "${{ inputs.min_likuid }}" --mulai "${{ inputs.mulai }}" | tee hasil.txt
+          { echo '```'; sed -n '/=== HASIL/,$p' hasil.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Simpan file hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-scanner
+          path: |
+            hasil.txt
+            scanner_log.csv
+            scanner_nilai.csv
