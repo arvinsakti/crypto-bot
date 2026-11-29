@@ -9,9 +9,16 @@
   },
   "mulai": "2026-11-27 01:51",
   "candle_terakhir": {
-    "BTC/IDR": "2026-11-27",
-    "ETH/IDR": "2026-11-27",
-    "SOL/IDR": "2026-11-27",
-    "XRP/IDR": "2026-11-27"
-  }
+    "BTC/IDR": "2026-11-28",
+    "ETH/IDR": "2026-11-28",
+    "SOL/IDR": "2026-11-28",
+    "XRP/IDR": "2026-11-28"
+  },
+  "level": {
+    "BTC/IDR": 0.0,
+    "ETH/IDR": 0.0,
+    "SOL/IDR": 0.0,
+    "XRP/IDR": 0.0
+  },
+  "strategi": "EMA 20/50 + AO + tren 200 (50:50)"
 }
